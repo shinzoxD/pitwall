@@ -1,0 +1,20 @@
+{
+  "status": "FROZEN 2026-11-19 00:25 local, before any V4 prediction on 2026 data",
+  "selected_by": "lowest development walk-forward MAE over 29 original races (23,635 targets)",
+  "dev_config": "v4b_base_last_it1400",
+  "dev_result": {"mae": 0.39217, "median_ae": 0.22963, "p90_ae": 0.83862, "rmse": 0.9432},
+  "dev_comparators": {"last_clean": 0.4762, "v3_native_frozen": 0.4621, "v4b_it1400_lr025_median5_anchor": 0.40748,
+                      "v4b_base_last_450": 0.39462},
+  "config": {"v4_features": true, "driver_id": false, "iterations": 1400, "learning_rate": 0.025,
+             "extra_numeric": ["ahead_gap_s", "ahead_pace_delta", "ahead_last_resid", "ahead_field_resid",
+                               "behind_gap_s", "behind_pace_delta", "laps_down"],
+             "base": "last"},
+  "seeds": [17, 42, 73],
+  "strongest_dev_reference": "last_clean",
+  "interval_bins": 4,
+  "not_included": {
+    "in_race_bias_correction": "dev gain only 0.0019 s on the last-anchor model; dropped",
+    "recency_weighting": "worse on dev (0.4149 / 0.4157 vs 0.4124)",
+    "driver_identity": "no dev gain (0.4129 vs 0.4124); dropped for robustness to new 2026 drivers"
+  }
+}

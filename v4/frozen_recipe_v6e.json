@@ -1,0 +1,21 @@
+{
+  "status": "FROZEN 2026-11-19 04:25 local, before any late-2026 race data exists",
+  "selected_by": "48-race development walk-forward (same races as V5/V6)",
+  "dev_config": "v6e_blend (0.5 x tel_it1400 CatBoost + 0.5 x hgb_v6 sklearn HistGradientBoosting)",
+  "dev_result": {"all": 0.40990, "orig29": 0.38475, "y2026": 0.47178},
+  "vs_v6_same_dev": {"v6_all": 0.41241, "blend30_minus_v6_race_bootstrap_95": [-0.00372, -0.00111]},
+  "longer_catboost_checked": {"tel_lr015_it2500": 0.41186, "decision": "gain 0.0006 s; not adopted"},
+  "config": {"v4_features": true, "driver_id": false, "iterations": 1400, "learning_rate": 0.025, "l2": 3.0,
+             "extra_numeric": ["ahead_gap_s", "ahead_pace_delta", "ahead_last_resid", "ahead_field_resid",
+                               "behind_gap_s", "behind_pace_delta", "laps_down",
+                               "last2_delta", "last3_slope", "last_vs_prev_lap_any",
+                               "st_last_vs_med5", "i1_last_vs_med5", "i2_last_vs_med5", "s1_last_vs_med5",
+                               "s2_last_vs_med5", "s3_last_vs_med5", "st_med5_vs_field", "st_last_vs_prev"],
+             "base": "last",
+             "hgb_weight": 0.5,
+             "hgb": {"learning_rate": 0.05, "max_iter": 600, "max_leaf_nodes": 48, "min_samples_leaf": 40,
+                     "l2_regularization": 1.0}},
+  "seeds": [17, 42, 73],
+  "intervals": "binned split-conformal + live-race blend (100 laps, weight 0.7, widen only); dev 2026 coverage 80.8% / 90.3%",
+  "untouched_test": "late-2026 races via score_late2026.py, head-to-head with V6, V5, V4"
+}

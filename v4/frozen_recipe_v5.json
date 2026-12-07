@@ -1,0 +1,19 @@
+{
+  "status": "FROZEN 2026-11-19 02:30 local, before any late-2026 race data exists",
+  "selected_by": "lowest MAE over the 48-race V5 development walk-forward (29 original + 19 2026 races, 33,240 targets)",
+  "dev_config": "trend_l2_3_it1400",
+  "dev_result": {"all": 0.4151, "orig29": 0.38962, "y2026": 0.47778},
+  "dev_screen": {"ctrl_450": 0.42234, "trend_450": 0.41906, "trend_l2_3_450": 0.41804, "trend_l2_1_450": 0.41766,
+                 "trend_it1400": 0.41562, "era_450": 0.42264, "hl120_450": 0.43007, "hl365_450": 0.42452,
+                 "trend_drv_450": 0.41876, "trend_ratio_pct_450": 0.4198},
+  "config": {"v4_features": true, "driver_id": false, "iterations": 1400, "learning_rate": 0.025, "l2": 3.0,
+             "extra_numeric": ["ahead_gap_s", "ahead_pace_delta", "ahead_last_resid", "ahead_field_resid",
+                               "behind_gap_s", "behind_pace_delta", "laps_down",
+                               "last2_delta", "last3_slope", "last_vs_prev_lap_any"],
+             "base": "last"},
+  "seeds": [17, 42, 73],
+  "intervals": "binned split-conformal (4 bins) from development walk-forward residuals + live-race blend (last 100 published laps, weight 0.7, widen only)",
+  "stint_model": {"config": "same features, l2 10 (dev run labelled v5_last_l2_3 actually used the hard-coded l2 10), 600 iterations, lr 0.05, last-lap anchor",
+                  "dev_cum10_mae": 4.242, "dev_cum10_last_clean": 5.652, "windows": 15171},
+  "untouched_test": "late-2026 races via score_late2026.py, head-to-head with frozen_recipe.json (V4)"
+}

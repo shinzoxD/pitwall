@@ -1,0 +1,100 @@
+{
+  "status": "FROZEN 2026-11-30 03:40 local, before any Abu Dhabi 2026 (11436) data exists",
+  "task": "B: next-lap forecast issued 1.0 s after the lap starts. Lap-feed data (own and other cars' lap times, sectors, speed traps, per-lap car-telemetry summaries) published up to lap start + 1 s may be used; race-control, interval and weather data keep the original lap-start cutoff. Target = full duration of the lap that started 1 s earlier. Task A (lap-start cutoff, all earlier recipes) is unchanged.",
+  "changes_vs_v10c_b": [
+    "training history adds 2018-2022 races from F1's timing archive via FastF1 (fastf1_adapter.py, v11_dataset.py; own regulation-era counter; car telemetry missing for them)",
+    "2026 races normalised with parser_shim.py ('VSC ENDING' ends a VSC; the V3 parser alone keeps every lap after a 2026 VSC neutralised); race-control features read shim-fixed messages",
+    "iterations 2800 (pre-registered check: 2800 adopted only if its interval vs 1400 < 0; result: adopted)"
+  ],
+  "timing": {
+    "tol_seconds": 1.0,
+    "implementation": "taskb.py: archive copy with available_at and lap_end_time moved 1.0 s earlier; identical feature code"
+  },
+  "selected_by": "48-race dev walk-forward, seed 17, same 33,614 rows as the Task B CatBoost run; rules registered in RUN_LOG before each run",
+  "dev_result": {
+    "same_rows_mae": 0.3617886925360076,
+    "task_b_cb_same_rows": 0.36817053363155505,
+    "ci_vs_task_b_cb": [
+      -0.008583810987968395,
+      -0.0040248665601963505
+    ],
+    "y2026_same_rows": 0.41890783124437436,
+    "all_fixed_2026_targets": 16984,
+    "all_fixed_2026_mae": 0.4216600829069794,
+    "all_fixed_2026_last_clean": 0.535932936881771,
+    "iterations_check": {
+      "rows": 40856,
+      "new": 0.37305756478888785,
+      "ref": 0.3738385412254726,
+      "ci": [
+        -0.0011596504214479552,
+        -0.0003899300431956348
+      ]
+    }
+  },
+  "data": {
+    "extra_history_sha256": "02c65c10fcf8cb7bd3a09245c89ff7e695a0ba497d2ccb1869ebb511d31de5e6",
+    "external_fixed_sha256": "f0dbc5828cfa1bb5d566c38e00a47d23e12df2ded69cb7b7438859681ff16770",
+    "parser_shim_sha256": "aeceeda05d5cd16dfa06f81e35821692514d483b8da1e77e6b51686088e210f0"
+  },
+  "exclude_late_races": [
+    11420,
+    11428
+  ],
+  "exclude_reason": "Las Vegas and Qatar 2026 were seen (scored / previewed) before this recipe was chosen",
+  "late_race_requirement": "car_data for every driver of a late race (fetch_car_data.py --late) before scoring; score_late2026_v11.py refuses otherwise",
+  "config": {
+    "v4_features": true,
+    "driver_id": false,
+    "iterations": 2800,
+    "learning_rate": 0.025,
+    "l2": 3.0,
+    "extra_numeric": [
+      "ahead_gap_s",
+      "ahead_pace_delta",
+      "ahead_last_resid",
+      "ahead_field_resid",
+      "behind_gap_s",
+      "behind_pace_delta",
+      "laps_down",
+      "last2_delta",
+      "last3_slope",
+      "last_vs_prev_lap_any",
+      "st_last_vs_med5",
+      "i1_last_vs_med5",
+      "i2_last_vs_med5",
+      "s1_last_vs_med5",
+      "s2_last_vs_med5",
+      "s3_last_vs_med5",
+      "st_med5_vs_field",
+      "st_last_vs_prev",
+      "stint_clean_n",
+      "stint_last_vs_anchor",
+      "field_pit_gain",
+      "field_pit_gain_n",
+      "blue_n_120",
+      "blue_n_race",
+      "since_blue",
+      "field_blue_60",
+      "since_caution_end",
+      "drs_on",
+      "t_vmax_last_vs_med5",
+      "t_fullthr_last_vs_med5",
+      "t_coast_last_vs_med5",
+      "t_clip_last_vs_med5",
+      "t_brake_last_vs_med5",
+      "t_vmean_last_vs_med5",
+      "t_coast_med5_vs_field",
+      "t_clip_med5_vs_field",
+      "t_vmax_med5_vs_field",
+      "t_coast_last"
+    ],
+    "base": "last"
+  },
+  "seeds": [
+    17,
+    42,
+    73
+  ],
+  "untouched_test": "Abu Dhabi 2026 only (score_late2026_v11.py -> v4/late2026_v11/). One race: descriptive. Compared on the same laps with V10C-B and the Task-A recipes (secondary, shim-fixed scores)."
+}

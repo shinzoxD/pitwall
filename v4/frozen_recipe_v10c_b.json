@@ -1,0 +1,31 @@
+{
+  "status": "FROZEN 2026-11-27 15:37 local, before any Qatar 2026 (11428) or Abu Dhabi 2026 (11436) data exists",
+  "task": "B: next-lap forecast issued 1.0 s after the lap starts. Lap-feed data (own and other cars' lap times, sectors, speed traps, per-lap car-telemetry summaries) published up to lap start + 1 s may be used; race-control, interval and weather data keep the original lap-start cutoff. Target = full duration of the lap that started 1 s earlier. Task A (lap-start cutoff, all earlier recipes) is unchanged.",
+  "why": "Under the inherited lap-start cutoff, the end of lap n-1 and the start of lap n (the same line crossing) differ by +-1 ms of rounding in the archive, so in ~50% of rows the lap that just finished counted as unpublished (forecast silently two laps ahead). Task B removes that artefact. See taskb.py.",
+  "timing": {"tol_seconds": 1.0, "implementation": "taskb.py: archive copy with available_at and lap_end_time moved 1.0 s earlier; identical feature code"},
+  "selected_by": "48-race dev walk-forward (same races and the same 33,240 target laps as V5-V10C), seed 17. Two existing recipe shapes compared under Task B, chosen by all-race MAE: CatBoost alone + telemetry (V10C shape) 0.36746 vs V10E3-shape blend 0.36887 (blend - CatBoost +0.0014 [0.0001, 0.0032]).",
+  "dev_result": {"all": 0.36746, "orig29": 0.34341, "y2026": 0.42665, "median_ae": 0.2105, "single_seed": 17},
+  "dev_comparisons": {
+    "vs_same_model_task_A (V10C 0.40011)": {"diff": -0.03265, "race_bootstrap_95": [-0.0452, -0.0242], "races_better": "48 of 48"},
+    "vs_V9E3_task_A (0.40170)": {"diff": -0.03424, "race_bootstrap_95": [-0.0472, -0.0256], "races_better": "48 of 48"},
+    "vs_repeat_last_clean_lap_task_B (0.45233)": {"diff": -0.08487, "race_bootstrap_95": [-0.0947, -0.0748], "races_better": "47 of 48"},
+    "rows where Task A already had the previous lap": {"task_A": 0.3890, "task_B": 0.3882, "note": "no gain where timing did not differ = no leak elsewhere"}
+  },
+  "exclude_late_races": [11420],
+  "exclude_reason": "Las Vegas 2026 was scored and its data seen before this recipe was chosen; not a test for it",
+  "late_race_requirement": "car_data for every driver of a late race (fetch_car_data.py --late) before scoring; score_late2026_taskb.py refuses otherwise",
+  "config": {"v4_features": true, "driver_id": false, "iterations": 1400, "learning_rate": 0.025, "l2": 3.0,
+             "extra_numeric": ["ahead_gap_s", "ahead_pace_delta", "ahead_last_resid", "ahead_field_resid",
+                               "behind_gap_s", "behind_pace_delta", "laps_down",
+                               "last2_delta", "last3_slope", "last_vs_prev_lap_any",
+                               "st_last_vs_med5", "i1_last_vs_med5", "i2_last_vs_med5", "s1_last_vs_med5",
+                               "s2_last_vs_med5", "s3_last_vs_med5", "st_med5_vs_field", "st_last_vs_prev",
+                               "stint_clean_n", "stint_last_vs_anchor", "field_pit_gain", "field_pit_gain_n",
+                               "blue_n_120", "blue_n_race", "since_blue", "field_blue_60", "since_caution_end", "drs_on",
+                               "t_vmax_last_vs_med5", "t_fullthr_last_vs_med5", "t_coast_last_vs_med5",
+                               "t_clip_last_vs_med5", "t_brake_last_vs_med5", "t_vmean_last_vs_med5",
+                               "t_coast_med5_vs_field", "t_clip_med5_vs_field", "t_vmax_med5_vs_field", "t_coast_last"],
+             "base": "last"},
+  "seeds": [17, 42, 73],
+  "untouched_test": "Qatar and Abu Dhabi 2026 via score_late2026_taskb.py (v4/late2026_taskb/). Reported against Task-B references (repeat last clean lap etc. under the same timing) and, on the same laps, against the Task-A recipes. Two races: descriptive only."
+}

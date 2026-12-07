@@ -1,0 +1,12 @@
+# model and evaluation (Python 3.12)
+numpy==2.5.4
+pandas==3.1.1
+pyarrow==26.0.1
+scipy==1.18.1
+scikit-learn==1.9.1
+catboost==1.2.10
+joblib==1.6.0
+# optional: the small neural net in the older blended recipes
+# torch==2.11.0
+# F1 timing archive / live feed (kept in a separate environment in development)
+# fastf1==3.9.2

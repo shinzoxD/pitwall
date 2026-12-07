@@ -1,0 +1,19 @@
+{
+  "status": "FROZEN 2026-11-19 03:22 local, before any late-2026 race data exists",
+  "selected_by": "lowest MAE over the 48-race development walk-forward (same races as V5)",
+  "dev_config": "tel_it1400",
+  "dev_result": {"all": 0.41241, "orig29": 0.38701, "y2026": 0.47494},
+  "vs_v5_same_dev": {"v5_all": 0.4151, "race_bootstrap_95_all": [-0.00412, -0.00089],
+                     "race_bootstrap_95_2026": [-0.00684, 0.00291], "races_better": "40 of 48"},
+  "config": {"v4_features": true, "driver_id": false, "iterations": 1400, "learning_rate": 0.025, "l2": 3.0,
+             "extra_numeric": ["ahead_gap_s", "ahead_pace_delta", "ahead_last_resid", "ahead_field_resid",
+                               "behind_gap_s", "behind_pace_delta", "laps_down",
+                               "last2_delta", "last3_slope", "last_vs_prev_lap_any",
+                               "st_last_vs_med5", "i1_last_vs_med5", "i2_last_vs_med5", "s1_last_vs_med5",
+                               "s2_last_vs_med5", "s3_last_vs_med5", "st_med5_vs_field", "st_last_vs_prev"],
+             "base": "last"},
+  "seeds": [17, 42, 73],
+  "intervals": "same as V5: binned split-conformal + live-race blend (100 laps, weight 0.7, widen only)",
+  "requires": "earlier laps' duration_sector_1..3 and i1/i2/st speed-trap values (OpenF1 laps endpoint)",
+  "untouched_test": "late-2026 races via score_late2026.py, head-to-head with V4 and V5"
+}

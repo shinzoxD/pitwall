@@ -1,0 +1,22 @@
+__pycache__/
+*.pyc
+.pytest_cache/
+# data, caches and trained models are rebuilt from public sources
+/artifacts/
+/data/
+# build copy for previews
+site/preview.html
+v4/cache/
+v4/models/
+v4/live_cache/
+v4/live_fastf1/
+v4/preview/
+v4/dev_v5/
+v4/late2026*/
+v4/vscfix_*/
+*.parquet
+*.cbm
+*.joblib
+*.log
+# local run scripts contain machine-specific paths
+v4/run_*.ps1

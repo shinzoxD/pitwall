@@ -1,0 +1,584 @@
+<title>Pitwall Lap Forecasts</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<meta name="description" content="Pitwall forecasts every Formula 1 car's next lap time before it is driven. Frozen in advance and scored on races it had never seen.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Saira+Condensed:wght@500;600;700;800&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+<style>
+/* Layout: slim sticky header; hero thesis; replay console (timing tower beside one driver's trace);
+   season dumbbell; method flow; race-control style log of the bugs we caught. Light = printed timing sheet,
+   dark = pit wall monitor. */
+:root {
+  --bg: #eef0f3; --surface: #ffffff; --sunken: #f6f7f9; --ink: #0f1318; --ink-2: #47505b; --muted: #7a838f;
+  --rule: #d9dde3; --rule-2: #c4cad2;
+  --model: #1b5fd6; --band: rgba(27,95,214,.13); --newest: #7a3ce0; --base: #d4581f;
+  --caution: rgba(240,176,0,.20); --caution-ink: #8a6100;
+  --board: #f2c200; --board-ink: #111111;
+  --good: #11823f; --bad: #c2362e;
+  --tyre-s: #d8312b; --tyre-m: #d6a100; --tyre-h: #8d939b; --tyre-i: #2f9a44; --tyre-w: #2a6bd1;
+  --display: "Saira Condensed", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+  --shadow: 0 1px 0 rgba(15,19,24,.04), 0 8px 24px rgba(15,19,24,.06);
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #0c0f13; --surface: #141920; --sunken: #10141a; --ink: #e8ecf1; --ink-2: #a9b2bd; --muted: #7c8693;
+  --rule: #232a33; --rule-2: #313a45;
+  --model: #4d93f5; --band: rgba(77,147,245,.20); --newest: #a678f5; --base: #f07c46;
+  --caution: rgba(240,176,0,.13); --caution-ink: #e8b93a;
+  --board: #f5c518; --board-ink: #111111;
+  --good: #3dcc7d; --bad: #f2675d;
+  --tyre-s: #ec4a43; --tyre-m: #e6b51d; --tyre-h: #b3b9c1; --tyre-i: #44b75b; --tyre-w: #4b8df0;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #0c0f13; --surface: #141920; --sunken: #10141a; --ink: #e8ecf1; --ink-2: #a9b2bd; --muted: #7c8693;
+  --rule: #232a33; --rule-2: #313a45;
+  --model: #4d93f5; --band: rgba(77,147,245,.20); --newest: #a678f5; --base: #f07c46;
+  --caution: rgba(240,176,0,.13); --caution-ink: #e8b93a;
+  --board: #f5c518; --board-ink: #111111;
+  --good: #3dcc7d; --bad: #f2675d;
+  --tyre-s: #ec4a43; --tyre-m: #e6b51d; --tyre-h: #b3b9c1; --tyre-i: #44b75b; --tyre-w: #4b8df0;
+  --shadow: 0 1px 0 rgba(0,0,0,.3), 0 10px 30px rgba(0,0,0,.35); color-scheme: dark }
+
+* { box-sizing: border-box }
+html { scroll-behavior: smooth; scroll-padding-top: 64px }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto } }
+body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.6 var(--body); -webkit-font-smoothing: antialiased }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 10; background: var(--surface) }
+.wrap { max-width: 1120px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)) }
+a { color: inherit }
+h1, h2, h3 { font-family: var(--display); margin: 0; line-height: 1; text-wrap: balance; letter-spacing: .005em }
+h2 { font-size: clamp(30px, 4.4vw, 44px); font-weight: 700; text-transform: uppercase }
+h3 { font-size: 22px; font-weight: 600; text-transform: uppercase; letter-spacing: .02em }
+p { margin: 0; max-width: 66ch }
+.num { font-family: var(--mono); font-variant-numeric: tabular-nums }
+.eyebrow { font: 600 12px/1 var(--mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted) }
+.lede { color: var(--ink-2); font-size: 17px }
+:focus-visible { outline: 2px solid var(--model); outline-offset: 2px }
+
+/* header */
+.top { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 5; background: color-mix(in srgb, var(--surface) 88%, transparent); backdrop-filter: blur(8px); border-bottom: 1px solid var(--rule) }
+.top .wrap { display: flex; align-items: center; gap: 20px; height: 56px }
+.mark { display: inline-flex; align-items: center; gap: 10px; text-decoration: none; font: 800 22px/1 var(--display); letter-spacing: .06em }
+.mark i { display: inline-grid; place-items: center; width: 28px; height: 28px; background: var(--board); color: var(--board-ink); font: 800 14px/1 var(--display); font-style: normal; border-radius: 3px }
+.top nav { display: flex; gap: 18px; margin-left: auto; font-size: 14px; color: var(--ink-2) }
+.top nav a { text-decoration: none }
+.top nav a:hover { color: var(--ink) }
+@media (max-width: 640px) { .top nav a.opt { display: none } }
+
+/* hero */
+.hero { padding-block: 56px 40px; display: grid; gap: 22px }
+.hero h1 { font-size: clamp(44px, 8.4vw, 96px); font-weight: 800; text-transform: uppercase; line-height: .92; max-width: 14ch }
+.hero h1 em { font-style: normal; color: var(--model) }
+.stats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 2px solid var(--ink); margin-top: 8px }
+.stat { padding: 16px 18px 4px 0; display: grid; gap: 6px; min-width: 0 }
+.stat + .stat { padding-left: 18px; border-left: 1px solid var(--rule) }
+.stat b { font: 600 clamp(30px, 4.4vw, 44px)/1 var(--mono); letter-spacing: -.03em }
+.stat b small { font-size: .45em; letter-spacing: 0; color: var(--ink-2); margin-left: 4px }
+.stat span { color: var(--ink-2); font-size: 14px; line-height: 1.45 }
+@media (max-width: 720px) { .stats { grid-template-columns: 1fr } .stat + .stat { padding-left: 0; border-left: 0; border-top: 1px solid var(--rule) } }
+
+section.block { padding-block: 56px; display: grid; gap: 22px; border-top: 1px solid var(--rule) }
+.head { display: grid; gap: 10px }
+
+/* replay console */
+.console { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; box-shadow: var(--shadow); overflow: hidden }
+.racebar { display: flex; flex-wrap: wrap; gap: 0; border-bottom: 1px solid var(--rule); background: var(--sunken) }
+.racebar button { appearance: none; border: 0; background: none; color: var(--ink-2); padding: 12px 18px 11px; font: 600 15px/1.1 var(--display); letter-spacing: .06em; text-transform: uppercase; cursor: pointer; border-bottom: 3px solid transparent; display: grid; gap: 3px; text-align: left }
+.racebar button small { font: 500 11px/1 var(--mono); letter-spacing: .04em; color: var(--muted); text-transform: none }
+.racebar button[aria-selected="true"] { color: var(--ink); border-bottom-color: var(--board); background: var(--surface) }
+.racebar button:disabled { cursor: default; opacity: .55 }
+.kpirow { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-bottom: 1px solid var(--rule) }
+.kpi { padding: 14px 16px; display: grid; gap: 4px; min-width: 0 }
+.kpi + .kpi { border-left: 1px solid var(--rule) }
+.kpi b { font: 600 24px/1.1 var(--mono); letter-spacing: -.02em }
+.kpi span { font-size: 12.5px; color: var(--ink-2); line-height: 1.35 }
+@media (max-width: 720px) { .kpirow { grid-template-columns: repeat(2, minmax(0, 1fr)) } .kpi:nth-child(3) { border-left: 0 } .kpi:nth-child(n+3) { border-top: 1px solid var(--rule) } }
+.scrub { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; padding: 12px 16px; border-bottom: 1px solid var(--rule) }
+.scrub .lapno { font: 700 26px/1 var(--display); letter-spacing: .04em; min-width: 7.5ch }
+.scrub .lapno small { font: 500 13px var(--mono); color: var(--muted); letter-spacing: 0 }
+.scrub input[type=range] { flex: 1 1 220px; accent-color: var(--model); min-width: 0 }
+.btn { appearance: none; border: 1px solid var(--rule-2); background: var(--surface); color: var(--ink); border-radius: 4px; height: 34px; min-width: 34px; padding: 0 10px; font: 600 13px var(--body); cursor: pointer; display: inline-grid; place-items: center }
+.btn:hover { border-color: var(--ink-2) }
+.btn.play { background: var(--board); color: var(--board-ink); border-color: transparent; min-width: 72px }
+.panes { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr) }
+@media (max-width: 920px) { .panes { grid-template-columns: 1fr } }
+.tower { border-right: 1px solid var(--rule); min-width: 0 }
+@media (max-width: 920px) { .tower { border-right: 0; border-bottom: 1px solid var(--rule) } }
+.tablewrap { overflow-x: auto; max-height: 640px; overflow-y: auto }
+table { border-collapse: collapse; width: 100%; font-size: 13.5px }
+th { position: sticky; top: 0; background: var(--surface); z-index: 1; text-align: right; font: 600 11px/1 var(--mono); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); padding: 10px 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap }
+th:nth-child(-n+3) { text-align: left }
+td { padding: 6px 10px; border-bottom: 1px solid var(--rule); text-align: right; white-space: nowrap; font-family: var(--mono); font-variant-numeric: tabular-nums }
+td:nth-child(-n+3) { text-align: left }
+tbody tr { cursor: pointer }
+tbody tr:hover { background: var(--sunken) }
+tbody tr[aria-selected="true"] { background: var(--band) }
+.pos { color: var(--muted); width: 2.5ch }
+.drv { display: inline-flex; align-items: center; gap: 8px; font: 600 14px var(--display); letter-spacing: .06em }
+.drv i { width: 4px; height: 16px; border-radius: 1px; background: var(--muted) }
+.tyre { display: inline-flex; align-items: center; gap: 6px; color: var(--ink-2) }
+.tyre b { display: inline-grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid var(--tyre-h); font: 700 10px/1 var(--mono); color: var(--ink) }
+.tyre b.S { border-color: var(--tyre-s) } .tyre b.M { border-color: var(--tyre-m) } .tyre b.H { border-color: var(--tyre-h) }
+.tyre b.I { border-color: var(--tyre-i) } .tyre b.W { border-color: var(--tyre-w) }
+.chip { display: inline-block; font: 600 10.5px/1 var(--mono); letter-spacing: .08em; padding: 3px 6px; border-radius: 3px; background: var(--sunken); color: var(--muted); border: 1px solid var(--rule) }
+.chip.sc { background: var(--caution); color: var(--caution-ink); border-color: transparent }
+.miss.good { color: var(--good) } .miss.bad { color: var(--bad) }
+.mut { color: var(--muted) }
+.trace { padding: 14px 16px 16px; display: grid; gap: 10px; min-width: 0 }
+.trace .who { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px }
+.trace .who h3 { font-size: 26px }
+.trace .who span { color: var(--ink-2); font-size: 13px }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12.5px; color: var(--ink-2) }
+.legend i { display: inline-block; width: 16px; height: 0; border-top: 2px solid; vertical-align: 3px; margin-right: 6px }
+.legend i.dot { width: 8px; height: 8px; border: 0; border-radius: 50%; background: var(--ink); vertical-align: 0 }
+.legend i.band { height: 10px; border: 0; background: var(--band); vertical-align: -1px }
+.legend i.sc { height: 10px; border: 0; background: var(--caution); vertical-align: -1px }
+.legend label { display: inline-flex; align-items: center; gap: 6px; cursor: pointer }
+svg { display: block; width: 100%; height: auto; overflow: visible }
+svg text { font: 10.5px var(--mono); fill: var(--muted) }
+.chartbox { position: relative }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--rule-2); border-radius: 5px; padding: 8px 10px; font: 12px/1.5 var(--mono); box-shadow: var(--shadow); min-width: 180px; z-index: 3 }
+.tip b { font-family: var(--body); font-weight: 600 }
+.tip .r { display: flex; justify-content: space-between; gap: 14px }
+.tip .k { color: var(--ink-2) }
+.note { font-size: 13px; color: var(--ink-2) }
+
+/* scoreboard */
+.score { overflow-x: auto; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface) }
+.score table td, .score table th { padding: 10px 14px }
+.score td:first-child { font-family: var(--body); font-weight: 600 }
+.score .best { color: var(--model); font-weight: 600 }
+
+/* season */
+.season { background: var(--surface); border: 1px solid var(--rule); border-radius: 6px; padding: 16px; display: grid; gap: 12px; min-width: 0 }
+.season .scroll { overflow-x: auto }
+#seasonchart { min-width: 760px }
+#hist { overflow: hidden }
+.duo { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr); gap: 16px }
+@media (max-width: 920px) { .duo { grid-template-columns: 1fr } }
+
+/* method */
+.flow { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); overflow: hidden }
+.step { padding: 16px; display: grid; gap: 8px; align-content: start; min-width: 0 }
+.step + .step { border-left: 1px solid var(--rule) }
+.step .eyebrow { color: var(--model) }
+.step p { font-size: 13.5px; color: var(--ink-2) }
+@media (max-width: 920px) { .flow { grid-template-columns: 1fr } .step + .step { border-left: 0; border-top: 1px solid var(--rule) } }
+.rules { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 28px }
+.rules div { display: grid; gap: 4px; padding-top: 12px; border-top: 2px solid var(--ink) }
+.rules p { font-size: 14px; color: var(--ink-2) }
+@media (max-width: 720px) { .rules { grid-template-columns: 1fr } }
+
+/* race control log */
+.rc { border: 1px solid var(--rule); border-radius: 6px; background: var(--surface); overflow: hidden }
+.msg { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 0 }
+.msg + .msg { border-top: 1px solid var(--rule) }
+.msg .when { padding: 16px; background: var(--sunken); border-right: 1px solid var(--rule); display: grid; gap: 6px; align-content: start }
+.msg .when b { font: 600 13px var(--mono) }
+.msg .flag { justify-self: start; font: 700 11px/1 var(--mono); letter-spacing: .1em; padding: 4px 7px; border-radius: 2px; background: var(--board); color: var(--board-ink) }
+.msg .flag.blue { background: var(--model); color: #ffffff }
+.msg .flag.green { background: var(--good); color: #ffffff }
+.msg .body { padding: 16px 18px; display: grid; gap: 8px; min-width: 0 }
+.msg .body h3 { font-size: 21px; text-transform: none; letter-spacing: .01em }
+.msg .body p { color: var(--ink-2); font-size: 14.5px }
+.msg .fix { font: 500 13px/1.5 var(--mono); color: var(--ink) }
+@media (max-width: 640px) { .msg { grid-template-columns: 1fr } .msg .when { border-right: 0; border-bottom: 1px solid var(--rule); grid-auto-flow: column; justify-content: start; align-items: center; gap: 10px } }
+
+footer { border-top: 1px solid var(--rule); padding-block: 28px 48px; color: var(--muted); font-size: 13px; display: grid; gap: 8px }
+</style>
+
+<header class="top">
+  <div class="wrap">
+    <a class="mark" href="#top" aria-label="Pitwall, back to top"><i>P</i>PITWALL</a>
+    <nav aria-label="Sections">
+      <a href="#replay">Replay</a>
+      <a href="#season" class="opt">Season</a>
+      <a href="#method">How it works</a>
+      <a href="#log" class="opt">Bugs we caught</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <div class="wrap">
+    <section class="hero" aria-labelledby="h1">
+      <div class="eyebrow">F1 lap-time forecasting · 2026 season</div>
+      <h1 id="h1">Every car's next lap, <em>called before it's driven.</em></h1>
+      <p class="lede">Pitwall forecasts how fast each car will do its next lap, with a range it should land inside 8 times out of 10. Every model was frozen before the race it is scored on, so the numbers below come from races it had never seen.</p>
+      <div class="stats" id="stats"></div>
+    </section>
+
+    <section class="block" id="replay" aria-labelledby="h-replay">
+      <div class="head">
+        <div class="eyebrow">Race replay</div>
+        <h2 id="h-replay">What the pit wall would have seen</h2>
+        <p class="lede">Scrub through a race. The tower lists every car on the chosen lap with the forecast made as the lap began, what actually happened, and the miss. Pick a car to see its whole race.</p>
+      </div>
+      <div class="console">
+        <div class="racebar" role="tablist" aria-label="Race" id="racebar"></div>
+        <div class="kpirow" id="kpis"></div>
+        <div class="scrub">
+          <div class="lapno" id="lapno"></div>
+          <button class="btn" id="prev" aria-label="Previous lap">&#9664;</button>
+          <button class="btn play" id="play">Play</button>
+          <button class="btn" id="next" aria-label="Next lap">&#9654;</button>
+          <input type="range" id="lap" min="1" max="50" value="20" aria-label="Lap">
+          <span class="note" style="flex-basis:100%">Miss = actual minus forecast. <span class="miss good">Green</span> when the forecast was closer than simply repeating the driver's last clean lap, <span class="miss bad">red</span> when it was not.</span>
+        </div>
+        <div class="panes">
+          <div class="tower">
+            <div class="tablewrap">
+              <table aria-describedby="h-replay">
+                <thead><tr><th>Pos</th><th>Driver</th><th>Tyre</th><th>Forecast</th><th>Actual</th><th>Miss</th><th title="Miss of simply repeating the driver's last clean lap">Last-lap miss</th></tr></thead>
+                <tbody id="tower"></tbody>
+              </table>
+            </div>
+          </div>
+          <div class="trace">
+            <div class="who" id="who"></div>
+            <div class="legend" id="legend"></div>
+            <div class="chartbox"><svg id="trace" role="img" aria-label="Lap times for the selected driver"></svg><div class="tip" id="tip" hidden></div></div>
+            <p class="note" id="tracenote"></p>
+          </div>
+        </div>
+      </div>
+      <div class="score" id="scoreboard"></div>
+    </section>
+
+    <section class="block" id="season" aria-labelledby="h-season">
+      <div class="head">
+        <div class="eyebrow">Development season · walk-forward</div>
+        <h2 id="h-season">Better than the obvious guess in every race</h2>
+        <p class="lede" id="seasonlede"></p>
+      </div>
+      <div class="duo">
+        <div class="season">
+          <div class="legend"><span><i class="dot" style="background:var(--model)"></i>Pitwall average miss</span><span><i class="dot" style="background:transparent;box-shadow:inset 0 0 0 2px var(--base)"></i>Repeat last clean lap</span></div>
+          <div class="scroll chartbox"><svg id="seasonchart" role="img" aria-label="Average miss per race, Pitwall versus repeating the last lap"></svg><div class="tip" id="tip2" hidden></div></div>
+        </div>
+        <div class="season">
+          <h3>Where the misses land</h3>
+          <svg id="hist" role="img" aria-label="Distribution of forecast misses"></svg>
+          <p class="note" id="histnote"></p>
+        </div>
+      </div>
+    </section>
+
+    <section class="block" id="method" aria-labelledby="h-method">
+      <div class="head">
+        <div class="eyebrow">How it works</div>
+        <h2 id="h-method">From timing feed to forecast</h2>
+      </div>
+      <div class="flow">
+        <div class="step"><div class="eyebrow">1 · Feed</div><h3>Timing data</h3><p>Lap and sector times, tyres, pit stops, gaps and race-control messages from OpenF1, or live from F1's timing feed via FastF1.</p></div>
+        <div class="step"><div class="eyebrow">2 · Clean</div><h3>Label laps</h3><p>A parser marks laps run under safety car, VSC, yellow or red flags, pit laps and wet laps, so only green-flag racing laps are forecast and scored.</p></div>
+        <div class="step"><div class="eyebrow">3 · Features</div><h3>Only the past</h3><p>Recent pace, stint length, tyre age, the car ahead, the field's trend, blue flags and caution history. Only data published before the forecast is made is used.</p></div>
+        <div class="step"><div class="eyebrow">4 · Model</div><h3>Gradient boosting</h3><p>CatBoost, three seeds, trained on 2018–2026 races. It predicts the change from the driver's recent pace rather than the raw lap time.</p></div>
+        <div class="step"><div class="eyebrow">5 · Range</div><h3>Calibrated range</h3><p>An 80% range sized from past misses in similar situations: wider in traffic and when a driver's pace has been jumpy.</p></div>
+      </div>
+      <div class="rules">
+        <div><h3>Walk-forward only</h3><p>Every race is forecast by a model trained on races that started before it. No future race ever touches training.</p></div>
+        <div><h3>Frozen before the race</h3><p>Each candidate is frozen with a SHA-256 fingerprint in the run log before its test race happens, and each race is scored once.</p></div>
+        <div><h3>Paired race-level statistics</h3><p>Changes are kept only when a 10,000-sample whole-race bootstrap puts the gain clearly below zero and 2026 does not get worse.</p></div>
+        <div><h3>Live ready</h3><p>The same pipeline runs on F1's live timing feed. Lap times show up within 0.3 s of the line crossing, and a replayed race through the live path matches the archive to 0.003 s per lap.</p></div>
+      </div>
+    </section>
+
+    <section class="block" id="log" aria-labelledby="h-log">
+      <div class="head">
+        <div class="eyebrow">Race control · messages</div>
+        <h2 id="h-log">Bugs we caught</h2>
+        <p class="lede">Most of the gains came from finding things that were quietly wrong. Each of these looked fine until it was checked.</p>
+      </div>
+      <div class="rc">
+        <div class="msg"><div class="when"><b>27 NOV 2026</b><span class="flag">Timing</span></div><div class="body"><h3>Half the forecasts were secretly two laps ahead</h3><p>The end of one lap and the start of the next are the same line crossing, but the archive stores them about a millisecond apart. In half of all cases the lap that had just finished counted as "not yet published", so the model forecast without it.</p><p class="fix">Fix: issue the forecast 1 s into the lap. Error 0.400 s → 0.367 s on the same 48 races, better in all 48.</p></div></div>
+        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag">VSC</span></div><div class="body"><h3>One renamed message hid 40% of the 2026 season</h3><p>In 2026, race control started writing "VSC ENDING" instead of "VIRTUAL SAFETY CAR ENDING". The parser only knew the old wording, so after a race's first VSC every remaining lap looked like it was under caution and was thrown away. Qatar was scored on 113 laps instead of 937.</p><p class="fix">Fix: a one-line shim before the unchanged parser. 2026 clean laps 11,138 → 19,270.</p></div></div>
+        <div class="msg"><div class="when"><b>27 NOV 2026</b><span class="flag blue">Leak</span></div><div class="body"><h3>A gain that was not really there</h3><p>A second-stage correction that learned from the model's recent misses improved error by 0.016 s. It was using the previous lap's time a fraction of a second before that time would have been published.</p><p class="fix">Fix: enforce publication time on every feature. The gain went to zero and the idea was dropped.</p></div></div>
+        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag green">History</span></div><div class="body"><h3>More history beat more cleverness</h3><p>Adding 100 races from 2018–2022 through F1's own timing archive did more than any new feature. Once that history was in, car telemetry added almost nothing.</p><p class="fix">0.368 s → 0.362 s on the same laps; frozen as V11B for the 2026 season finale.</p></div></div>
+      </div>
+    </section>
+
+    <footer>
+      <div>Unofficial fan project. Not associated with Formula 1 or any of its companies. Timing data from <a href="https://openf1.org" target="_blank" rel="noopener">OpenF1</a> and, for older seasons and live use, F1's timing feed via <a href="https://github.com/theOehrly/Fast-F1" target="_blank" rel="noopener">FastF1</a>. Code and method: <a href="https://github.com/shinzoxD/pitwall" target="_blank" rel="noopener">github.com/shinzoxD/pitwall</a>.</div>
+      <div id="gen"></div>
+    </footer>
+  </div>
+</main>
+
+<script id="data" type="application/json">/*__DATA__*/</script>
+<script>
+(() => {
+const D = JSON.parse(document.getElementById("data").textContent);
+const $ = id => document.getElementById(id);
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const lapTime = s => s == null ? "—" : (s >= 60 ? Math.floor(s / 60) + ":" + (s % 60).toFixed(3).padStart(6, "0") : s.toFixed(3));
+const signed = (x, d = 3) => (x > 0 ? "+" : x < 0 ? "−" : "±") + Math.abs(x).toFixed(d);
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const nm = d => D.names[d] || { code: "#" + d, name: "Car " + d, team: "", colour: null };
+const COMP = c => ({ SOFT: "S", MEDIUM: "M", HARD: "H", INTERMEDIATE: "I", WET: "W" }[c] || "?");
+const circuitLabel = r => ({ "Lusail": "Qatar", "Yas Marina Circuit": "Abu Dhabi" }[r.circuit] || r.circuit);
+
+/* ---------- hero stats ---------- */
+const S = D.season_summary;
+const latest = D.races[D.races.length - 1];
+const pct = (a, b) => Math.round((1 - a / b) * 100);
+$("stats").innerHTML = [
+  [latest.summary.mae.toFixed(2), "s", `average miss per lap at the ${latest.date.slice(0, 4)} ${circuitLabel(latest)} GP, ${latest.summary.n.toLocaleString()} laps the model had never seen`],
+  [pct(latest.summary.mae, latest.summary.mae_last), "%", "closer than the obvious guess: repeating the driver's last clean lap"],
+  [`${S.races_better}/${S.races}`, "", `development races where it beat that guess, ${S.laps.toLocaleString()} laps, each race forecast only from earlier races`],
+].map(([v, u, t]) => `<div class="stat"><b>${v}<small>${u}</small></b><span>${t}</span></div>`).join("");
+
+/* ---------- replay ---------- */
+let R = D.races.length - 1, LAP = 1, DRV = null, timer = null, showNewest = true;
+function race() { return D.races[R] }
+function rowOf(dr, lap) { return dr.laps.find(l => l[0] === lap) }
+function compoundAt(dr, lap) { const s = dr.stints.find(s => lap >= s.from && lap <= s.to); return s ? [COMP(s.compound), lap - s.from + 1] : ["?", null] }
+
+function towerRows(lap) {
+  const r = race(), out = [];
+  for (const [d, dr] of Object.entries(r.drivers)) {
+    const row = rowOf(dr, lap);
+    if (!row || row[1] == null) continue;
+    out.push({ d, dr, row });
+  }
+  out.sort((a, b) => a.row[1] - b.row[1]);
+  return out;
+}
+
+function renderRaceBar() {
+  const upcoming = D.upcoming || [];
+  $("racebar").innerHTML = D.races.map((r, i) =>
+    `<button role="tab" aria-selected="${i === R}" data-i="${i}">${esc(circuitLabel(r))} ${r.date.slice(0, 4)}<small>${r.summary.n} laps scored · untouched test</small></button>`).join("")
+    + upcoming.map(u => `<button role="tab" aria-selected="false" disabled>${esc(u.name)}<small>${esc(u.note)}</small></button>`).join("");
+  $("racebar").querySelectorAll("button[data-i]").forEach(b => b.onclick = () => { R = +b.dataset.i; setupRace(); });
+}
+
+function renderKpis() {
+  const s = race().summary, r = race();
+  const items = [
+    [s.mae.toFixed(3) + " s", `average miss, vs ${s.mae_last.toFixed(3)} s for repeating the last lap`],
+    [Math.round(s.share_better * 100) + "%", "of laps where the forecast was closer than the last-lap guess"],
+    [Math.round(s.within_half_s * 100) + "%", "of forecasts within half a second"],
+    [Math.round(s.range80_hit * 100) + "%", `inside the 80% range (average width ${s.range80_width.toFixed(2)} s)`],
+  ];
+  $("kpis").innerHTML = items.map(([v, t]) => `<div class="kpi"><b>${v}</b><span>${t}</span></div>`).join("");
+}
+
+function setupRace() {
+  stop();
+  const r = race();
+  $("lap").max = r.race_laps;
+  LAP = Math.min(Math.max(12, Math.round(r.race_laps * 0.45)), r.race_laps);
+  const rows = towerRows(LAP);
+  DRV = rows.length ? rows[0].d : Object.keys(r.drivers)[0];
+  renderRaceBar(); renderKpis(); renderLegend(); setLap(LAP);
+}
+
+function reason(r, dr, lap, row) {
+  if (r.caution_laps.includes(lap)) return '<span class="chip sc">SC/VSC</span>';
+  if (dr.pits.includes(lap) || dr.pits.includes(lap - 1)) return '<span class="chip">PIT</span>';
+  if (lap === 1) return '<span class="chip">START</span>';
+  return '<span class="chip">NOT SCORED</span>';
+}
+
+function renderTower() {
+  const r = race(), rows = towerRows(LAP);
+  $("tower").innerHTML = rows.map((x, i) => {
+    const [, , act, f, last] = x.row;
+    const [c, age] = compoundAt(x.dr, LAP);
+    const n = nm(x.d);
+    const col = n.colour ? "#" + n.colour : "var(--muted)";
+    let cells;
+    if (f == null || act == null) {
+      cells = `<td class="mut">—</td><td class="num">${lapTime(act)}</td><td colspan="2" style="text-align:right">${reason(r, x.dr, LAP, x.row)}</td>`;
+    } else {
+      const m = act - f, b = act - last;
+      const better = Math.abs(m) < Math.abs(b);
+      cells = `<td>${lapTime(f)}</td><td>${lapTime(act)}</td><td class="miss ${better ? "good" : "bad"}">${signed(m)}</td><td class="mut">${signed(b)}</td>`;
+    }
+    return `<tr tabindex="0" data-d="${x.d}" aria-selected="${x.d === DRV}"><td class="pos">${i + 1}</td><td><span class="drv"><i style="background:${col}"></i>${esc(n.code)}</span></td><td><span class="tyre"><b class="${c}">${c}</b>${age ?? ""}</span></td>${cells}</tr>`;
+  }).join("");
+  $("tower").querySelectorAll("tr").forEach(tr => {
+    const pick = () => { DRV = tr.dataset.d; renderTower(); renderTrace(); };
+    tr.onclick = pick;
+    tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); pick(); } };
+  });
+}
+
+function renderLegend() {
+  const tb = race().taskb;
+  $("legend").innerHTML = `<span><i class="dot"></i>Actual lap</span><span><i style="border-color:var(--model)"></i>Forecast (V9E3)</span><span><i class="band"></i>80% range</span><span><i style="border-color:var(--base);border-top-style:dashed"></i>Repeat last lap</span><span><i class="sc"></i>SC / VSC</span>`
+    + (tb ? `<label><input type="checkbox" id="newest" ${showNewest ? "checked" : ""}> <i style="border-color:var(--newest)"></i>Newest model (${esc(tb.name)})</label>` : "");
+  const cb = $("newest");
+  if (cb) cb.onchange = () => { showNewest = cb.checked; renderTrace(); };
+}
+
+function quant(a, q) { const s = [...a].sort((x, y) => x - y); return s[Math.max(0, Math.min(s.length - 1, Math.round(q * (s.length - 1))))] }
+
+function renderTrace() {
+  const r = race(), dr = r.drivers[DRV], n = nm(DRV);
+  const scored = dr.laps.filter(l => l[3] != null && l[2] != null);
+  const mae = scored.length ? scored.reduce((s, l) => s + Math.abs(l[2] - l[3]), 0) / scored.length : null;
+  const maeB = scored.length ? scored.reduce((s, l) => s + Math.abs(l[2] - l[4]), 0) / scored.length : null;
+  $("who").innerHTML = `<h3 style="color:${n.colour ? "#" + n.colour : "inherit"}">${esc(n.code)}</h3><span>${esc(n.name || "")} · ${esc(n.team || "")}</span>`
+    + (mae != null ? `<span class="num">avg miss ${mae.toFixed(3)} s vs ${maeB.toFixed(3)} s last-lap · ${scored.length} laps</span>` : "");
+  // draw at the panel's real pixel width so labels stay readable
+  const W = Math.max(320, Math.round($("trace").parentElement.clientWidth || 520)), H = Math.round(Math.min(420, Math.max(260, W * 0.68))), L = 54, Rr = 10, T = 12, B = 34;
+  const vals = scored.flatMap(l => [l[2], l[3]]);
+  const fallback = dr.laps.map(l => l[2]).filter(v => v != null);
+  const base = vals.length ? vals : fallback;
+  let lo = quant(base, 0.02) - 0.8, hi = quant(base, 0.98) + 0.8;
+  if (!(hi > lo)) { lo = 80; hi = 100 }
+  const N = r.race_laps;
+  const x = lap => L + (lap - 1) / Math.max(1, N - 1) * (W - L - Rr);
+  const y = v => T + (1 - (Math.min(hi, Math.max(lo, v)) - lo) / (hi - lo)) * (H - T - B);
+  const grid = css("--rule"), ink = css("--ink"), muted = css("--muted");
+  let g = "";
+  const cw = (W - L - Rr) / Math.max(1, N - 1);
+  for (const c of r.caution_laps) g += `<rect x="${(x(c) - cw / 2).toFixed(1)}" y="${T}" width="${cw.toFixed(1)}" height="${H - T - B}" fill="var(--caution)"/>`;
+  const step = (hi - lo) > 6 ? 2 : (hi - lo) > 3 ? 1 : 0.5;
+  for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}" stroke-width="1"/><text x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end">${lapTime(v).replace(/0+$/, "").replace(/\.$/, "")}</text>`;
+  const xt = N > 40 ? 10 : 5;
+  for (let k = 1; k <= N; k += (k === 1 ? xt - 1 : xt)) g += `<text x="${x(k)}" y="${H - B + 18}" text-anchor="middle">${k}</text>`;
+  g += `<text x="${W - Rr}" y="${H - 4}" text-anchor="end">lap</text>`;
+  const seg = (pts) => { let d = "", prev = null; for (const [lap, v] of pts) { d += (prev !== null && lap === prev + 1 ? "L" : "M") + x(lap).toFixed(1) + " " + y(v).toFixed(1); prev = lap } return d };
+  // band
+  const bandPts = dr.laps.filter(l => l[5] != null && l[6] != null);
+  let runs = [], cur = [];
+  for (const l of bandPts) { if (cur.length && l[0] !== cur[cur.length - 1][0] + 1) { runs.push(cur); cur = [] } cur.push(l) }
+  if (cur.length) runs.push(cur);
+  for (const run of runs) {
+    const top = run.map(l => `${x(l[0]).toFixed(1)} ${y(l[6]).toFixed(1)}`), bot = run.slice().reverse().map(l => `${x(l[0]).toFixed(1)} ${y(l[5]).toFixed(1)}`);
+    if (run.length === 1) g += `<line x1="${x(run[0][0])}" x2="${x(run[0][0])}" y1="${y(run[0][6])}" y2="${y(run[0][5])}" stroke="var(--band)" stroke-width="5"/>`;
+    else g += `<path d="M${top.join("L")}L${bot.join("L")}Z" fill="var(--band)"/>`;
+  }
+  g += `<path d="${seg(scored.map(l => [l[0], l[4]]))}" fill="none" stroke="var(--base)" stroke-width="1.4" stroke-dasharray="4 3"/>`;
+  if (showNewest && r.taskb) { const nb = dr.laps.filter(l => l[7] != null); g += `<path d="${seg(nb.map(l => [l[0], l[7]]))}" fill="none" stroke="var(--newest)" stroke-width="1.6"/>` }
+  g += `<path d="${seg(scored.map(l => [l[0], l[3]]))}" fill="none" stroke="var(--model)" stroke-width="2"/>`;
+  for (const l of dr.laps) {
+    if (l[2] == null) continue;
+    const out = l[2] > hi || l[2] < lo, sc = l[3] != null;
+    if (out) g += `<path d="M${x(l[0]) - 4} ${y(l[2]) + (l[2] > hi ? 6 : -6)}L${x(l[0]) + 4} ${y(l[2]) + (l[2] > hi ? 6 : -6)}L${x(l[0])} ${y(l[2])}Z" fill="${muted}"/>`;
+    else g += sc ? `<circle cx="${x(l[0])}" cy="${y(l[2])}" r="2.6" fill="${ink}"/>` : `<circle cx="${x(l[0])}" cy="${y(l[2])}" r="2.4" fill="var(--surface)" stroke="${muted}" stroke-width="1.2"/>`;
+  }
+  for (const p of dr.pits) g += `<text x="${x(p)}" y="${H - B - 4}" text-anchor="middle" style="font-weight:600;fill:${ink}">P</text>`;
+  g += `<line x1="${x(LAP)}" x2="${x(LAP)}" y1="${T}" y2="${H - B}" stroke="var(--board)" stroke-width="2"/>`;
+  g += `<rect id="hit" x="${L}" y="${T}" width="${W - L - Rr}" height="${H - T - B}" fill="transparent"/>`;
+  const svg = $("trace");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`);
+  svg.innerHTML = g;
+  $("tracenote").textContent = `Hollow dots are laps that are not forecast or scored (pit laps, caution laps, the first laps of the race). Triangles mark laps off the scale. ${r.taskb ? `The newest model (${r.taskb.name}) issues its forecast 1 s into the lap and averaged ${r.taskb.mae.toFixed(3)} s on this race.` : ""}`;
+  const tip = $("tip"), box = svg.parentElement;
+  const hit = svg.querySelector("#hit");
+  const move = ev => {
+    const pt = svg.getBoundingClientRect(), sx = (ev.clientX - pt.left) / pt.width * W;
+    const lap = Math.max(1, Math.min(N, Math.round((sx - L) / (W - L - Rr) * (N - 1) + 1)));
+    const l = rowOf(dr, lap); if (!l) { tip.hidden = true; return }
+    const rows = [["Actual", lapTime(l[2])]];
+    if (l[3] != null) { rows.push(["Forecast", lapTime(l[3])], ["Miss", signed(l[2] - l[3])], ["80% range", l[5] != null ? `${l[5].toFixed(2)}–${l[6].toFixed(2)}` : "—"], ["Last-lap guess", lapTime(l[4])]); if (l[7] != null) rows.push([r.taskb.name, lapTime(l[7])]) }
+    else rows.push(["", r.caution_laps.includes(lap) ? "SC / VSC lap" : dr.pits.includes(lap) || dr.pits.includes(lap - 1) ? "Pit lap" : "Not scored"]);
+    tip.innerHTML = `<b>Lap ${lap}</b>` + rows.map(([k, v]) => `<div class="r"><span class="k">${k}</span><span>${v}</span></div>`).join("");
+    tip.hidden = false;
+    const bx = box.getBoundingClientRect(), px = ev.clientX - bx.left, py = ev.clientY - bx.top;
+    tip.style.left = Math.min(px + 14, bx.width - tip.offsetWidth - 4) + "px";
+    tip.style.top = Math.max(0, py - tip.offsetHeight - 10) + "px";
+  };
+  hit.onpointermove = move; hit.onpointerdown = move;
+  hit.onpointerleave = () => tip.hidden = true;
+  hit.onclick = ev => { const pt = svg.getBoundingClientRect(); setLap(Math.max(1, Math.min(N, Math.round(((ev.clientX - pt.left) / pt.width * W - L) / (W - L - Rr) * (N - 1) + 1)))) };
+}
+
+function setLap(l) {
+  const r = race();
+  LAP = Math.max(1, Math.min(r.race_laps, l));
+  $("lap").value = LAP;
+  $("lapno").innerHTML = `LAP ${LAP}<small> / ${r.race_laps}</small>`;
+  renderTower(); renderTrace();
+}
+function stop() { if (timer) { clearInterval(timer); timer = null } $("play").textContent = "Play" }
+$("lap").oninput = e => { stop(); setLap(+e.target.value) };
+$("prev").onclick = () => { stop(); setLap(LAP - 1) };
+$("next").onclick = () => { stop(); setLap(LAP + 1) };
+$("play").onclick = () => {
+  if (timer) return stop();
+  if (LAP >= race().race_laps) setLap(1);
+  $("play").textContent = "Pause";
+  timer = setInterval(() => { if (LAP >= race().race_laps) return stop(); setLap(LAP + 1) }, 700);
+};
+
+/* ---------- scoreboard ---------- */
+(function scoreboard() {
+  const rows = D.races.map(r => {
+    const s = r.summary, tb = r.taskb;
+    return `<tr><td>${esc(circuitLabel(r))} ${r.date.slice(0, 4)}</td><td>${s.n}</td><td>${s.mae_last.toFixed(3)}</td><td class="${tb ? "" : "best"}">${s.mae.toFixed(3)}</td><td>${tb ? `<span class="best">${tb.mae.toFixed(3)}</span> <span class="mut">(${tb.name}; last lap ${tb.mae_last.toFixed(3)})</span>` : '<span class="mut">frozen after this race</span>'}</td></tr>`;
+  }).join("");
+  $("scoreboard").innerHTML = `<table><thead><tr><th>Untouched race</th><th>Laps</th><th>Repeat last lap</th><th>V9E3 (frozen 19 Nov)</th><th>Newest frozen model, forecast 1 s into the lap</th></tr></thead><tbody>${rows}</tbody></table>`;
+})();
+
+/* ---------- season ---------- */
+function renderSeason() {
+  const rs = D.season, W = Math.max(760, rs.length * 18 + 70), H = 300, L = 46, Rr = 10, T = 14, B = 46;
+  const all = rs.flatMap(r => [r.mae, r.mae_last]);
+  const lo = Math.floor(Math.min(...all) * 10) / 10 - 0.05, hi = Math.ceil(Math.max(...all) * 10) / 10 + 0.02;
+  const x = i => L + (i + 0.5) * (W - L - Rr) / rs.length;
+  const y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+  const grid = css("--rule"), ink = css("--ink");
+  let g = "";
+  for (let v = Math.ceil(lo * 10) / 10; v <= hi + 1e-9; v += 0.1) g += `<line x1="${L}" x2="${W - Rr}" y1="${y(v)}" y2="${y(v)}" stroke="${grid}"/><text x="${L - 8}" y="${y(v) + 3.5}" text-anchor="end">${v.toFixed(1)} s</text>`;
+  let yr = null;
+  rs.forEach((r, i) => {
+    if (r.year !== yr) { yr = r.year; g += `<line x1="${x(i) - 9}" x2="${x(i) - 9}" y1="${T}" y2="${H - B + 30}" stroke="${css("--rule-2")}"/><text x="${x(i) - 5}" y="${H - B + 30}" style="font-weight:600;fill:${ink}">${yr}</text>` }
+    g += `<line x1="${x(i)}" x2="${x(i)}" y1="${y(r.mae_last)}" y2="${y(r.mae)}" stroke="${css("--rule-2")}" stroke-width="2"/>`;
+    g += `<circle cx="${x(i)}" cy="${y(r.mae_last)}" r="4" fill="var(--surface)" stroke="var(--base)" stroke-width="2"/>`;
+    g += `<circle cx="${x(i)}" cy="${y(r.mae)}" r="4.2" fill="var(--model)"/>`;
+    g += `<rect class="h" data-i="${i}" x="${x(i) - 9}" y="${T}" width="18" height="${H - T - B}" fill="transparent"/>`;
+  });
+  g += `<text x="${L}" y="${H - B + 16}">each column is one race, in date order</text>`;
+  const svg = $("seasonchart");
+  svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.style.minWidth = W + "px";
+  svg.innerHTML = g;
+  const tip = $("tip2"), box = svg.parentElement;
+  svg.querySelectorAll("rect.h").forEach(rc => {
+    const show = ev => {
+      const r = rs[+rc.dataset.i];
+      tip.innerHTML = `<b>${esc(r.circuit)} ${r.year}</b><div class="r"><span class="k">Pitwall</span><span>${r.mae.toFixed(3)} s</span></div><div class="r"><span class="k">Last lap</span><span>${r.mae_last.toFixed(3)} s</span></div><div class="r"><span class="k">Laps</span><span>${r.n}</span></div>`;
+      tip.hidden = false;
+      const bx = box.getBoundingClientRect();
+      tip.style.left = Math.min(ev.clientX - bx.left + box.scrollLeft + 12, box.scrollWidth - tip.offsetWidth - 4) + "px";
+      tip.style.top = Math.max(0, ev.clientY - bx.top - tip.offsetHeight - 8) + "px";
+    };
+    rc.onpointermove = show; rc.onpointerdown = show; rc.onpointerleave = () => tip.hidden = true;
+  });
+  $("seasonlede").textContent = `${S.races} races from late 2024 to 2026, ${S.laps.toLocaleString()} laps. Each race is forecast by a model trained only on races before it. Average miss ${S.mae.toFixed(3)} s against ${S.mae_last.toFixed(3)} s for repeating the last clean lap; the forecast is closer on ${Math.round(S.share_better * 100)}% of laps.`;
+}
+
+function renderHist() {
+  const h = S.error_hist, W = 360, H = 220, L = 10, Rr = 10, T = 10, B = 30;
+  const mx = Math.max(...h.counts), n = h.counts.length;
+  const x = i => L + i * (W - L - Rr) / n, bw = (W - L - Rr) / n - 1.5;
+  const y = c => T + (1 - c / mx) * (H - T - B);
+  let g = "";
+  h.counts.forEach((c, i) => {
+    const mid = (h.edges[i] + h.edges[i + 1]) / 2;
+    g += `<rect x="${x(i).toFixed(1)}" y="${y(c).toFixed(1)}" width="${bw.toFixed(1)}" height="${(H - B - y(c)).toFixed(1)}" fill="${Math.abs(mid) <= 0.5 ? "var(--model)" : css("--rule-2")}"/>`;
+  });
+  for (const v of [-2, -1, 0, 1, 2]) { const i = (v + 2) / 4 * n; g += `<text x="${(L + i * (W - L - Rr) / n).toFixed(1)}" y="${H - 10}" text-anchor="middle">${v === 0 ? "0" : (v > 0 ? "+" : "−") + Math.abs(v) + " s"}</text>` }
+  const svg = $("hist"); svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.innerHTML = g;
+  $("histnote").textContent = `Actual minus forecast, all ${S.laps.toLocaleString()} development laps. ${Math.round(S.within_half_s * 100)}% land within half a second (blue). Median miss ${S.median_ae.toFixed(3)} s.`;
+}
+
+$("gen").textContent = `Data generated ${D.generated}. Development numbers are walk-forward; race numbers are from models frozen before each race.`;
+setupRace(); renderSeason(); renderHist();
+const mq = window.matchMedia("(prefers-color-scheme: dark)");
+const rerender = () => { renderTrace(); renderSeason(); renderHist() };
+if (mq.addEventListener) mq.addEventListener("change", rerender);
+let rz = null;
+window.addEventListener("resize", () => { clearTimeout(rz); rz = setTimeout(renderTrace, 150) });
+new MutationObserver(rerender).observe(document.documentElement, { attributes: true, attributeFilter: ["data-theme"] });
+document.addEventListener("keydown", e => {
+  if (e.target.closest("input,select,textarea")) return;
+  if (e.key === "ArrowRight") { stop(); setLap(LAP + 1) } else if (e.key === "ArrowLeft") { stop(); setLap(LAP - 1) }
+});
+})();
+</script>

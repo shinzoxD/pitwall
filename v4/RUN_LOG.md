@@ -571,3 +571,47 @@ User: "can you work on it more".
   comparison (live2800_vs_live1400.json): notel 2800 0.37328 vs notel 1400 0.37389 on all 40,856 targets,
   CI [-0.0009, -0.0003], better in 38/49 races -> ADOPTED. Same rows as Task B cb: 0.36199 (1400: 0.36252);
   2026 rows 0.42197. Retraining models/v11_live with 2800 iterations + matching calibration.
+
+### 2026-12-07 22:00 - Abu Dhabi 2026 (11436): V3 parser has NO clean laps; unofficial preview of the live models
+* Repo pushed (user approved): https://github.com/shinzoxD/pitwall (public), Pages https://shinzoxd.github.io/pitwall/.
+  The nightly site refresh rebuilds docs/ locally only; pushing stays manual.
+* Abu Dhabi is still inside the pre-registered 48 h settle time (eligible from 2026-12-08 13:00 UTC); the
+  scheduled task will make the official download. Live forecasting did not run (no F1 TV sign-in before the race).
+* UNOFFICIAL preview download (v4/preview/11436, never read by the official scorers): race control has
+  "VSC DEPLOYED" on lap 2 and "VSC ENDING" 41 s later (also laps 38-39). The registered V3 parser only knows
+  "VIRTUAL SAFETY CAR ENDING", so it treats the race as neutralised from lap 2 to the flag: 0 clean laps
+  (preview_late2026.py stops with "No rows with at least three clean completed historical laps").
+  Expected official consequence: the V3-parser recipes have no Abu Dhabi targets (score_late2026.py skips an empty
+  race without writing a file). The VSC-fix secondary scores and the V11B one-shot test (which includes the fix)
+  are unaffected: 1,014 clean targets with the shim.
+* preview_live_models.py (new; saved models as-is, VSC shim, each with its own recipe timing) -> live_preview/11436.json:
+  models/v11_live (production, Task B) 0.2952 vs repeat last clean 0.3761 on 951 targets, 85.1% within 0.5 s;
+  models/v9e3 (lap-start timing) 0.3172 vs 0.4324 on 940 targets. Not counted; not comparable across the two
+  rows sets (different timing).
+
+### 2026-12-07 22:06 - V12 work (candidate for 2027, to be frozen before the 2027 season opener) - PRE-REGISTERED
+* Base = the live setup (Task B + 2018-2022 history + VSC fix, no telemetry, 2800 iterations; dev run
+  dev_v5/vscfix_extra_notel_iterations2800_cb_v10.parquet, 0.37328 on all 40,856 targets of the 49 dev races).
+* Check 1 (one try, value fixed before running): recency weighting, sample weight 0.5^(age_days / 730) (two-year
+  half-life; v4lib.fit_predict half_life_days, never tried so far). Adopt for V12 only if the paired whole-race
+  bootstrap interval (new - base, all targets) is entirely < 0.
+
+### 2026-12-09 00:15 - Abu Dhabi 2026 (11436) OFFICIAL scoring (run by hand: the 12-08 21:00 task did not fire)
+* Registered V3-parser recipes: NO targets (VSC on lap 2 written "VSC ENDING"; the race is neutralised to the
+  flag for the V3 parser). score_late2026.py skips the empty race; no file written. As expected (22:00 entry).
+* Secondary, VSC fix (Task A, 940 targets): V9E3 0.3143, V10C 0.3183, V4 0.3272; repeat last clean 0.4324.
+* Task B, VSC fix (951 targets): V10C-B 0.2946; V11B (frozen 2026-11-30 03:40, its one test) 0.2945;
+  repeat last clean 0.3761. One race: descriptive, as registered; V11B and V10C-B tie.
+* Pooled late-2026 secondary (Las Vegas, Qatar, Abu Dhabi): V9E3 0.3944, V4 0.4135.
+* site_export.py crashed on the missing V3 score file; now treats it as 0 official targets. Site refreshed
+  (3 late races). models/v11_live retraining with Abu Dhabi (retrain_live_after_race.ps1).
+* New: v4/replay_race.py (any OpenF1 race -> per-lap forecasts + self-contained HTML replay, honesty banner when
+  the race is in the model's training data; reproduces live_preview 11436 exactly); repo CI workflow (tests run
+  on CPU without data; torch optional).
+* V12 data: artifacts/datasets/sprints-v12 (v4/build_sprints.py): 24 sprint races 2023-2026 (OpenF1, V3 parser +
+  VSC shim), 5,343 Task-B eligible rows, no session overlap with any dataset.
+* PRE-REGISTERED V12 check 2 (one try): add the sprints as TRAINING rows only (never targets; vscfix_dev.py
+  "sprints"), otherwise identical to the base (live setup, 2800 it). Same rule as check 1: adopt only if the
+  whole-race interval (new - base, all 40,856 targets) is entirely < 0 (v4/dev_compare.py, base file named
+  explicitly). If both checks pass, one combined run must also pass the same rule against the base before V12
+  is frozen; if only one passes, V12 = base + that one. Queue: v4/run_v12_queue.ps1 (sequential).

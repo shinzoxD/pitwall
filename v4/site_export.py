@@ -106,7 +106,10 @@ for k, p in v9.items():
     caution = sorted(int(x) for x in lp.loc[lp.is_neutralized.astype("boolean").fillna(False), "lap_number"].unique())
     inside = (p.target_lap_time >= p.lower80) & (p.target_lap_time <= p.upper80)
     e_m, e_b = (p.target_lap_time - p.prediction).abs(), (p.target_lap_time - p.last_clean).abs()
-    official = json.loads((HERE / "late2026" / "frozen_recipe_v9e3" / f"{k}.json").read_text(encoding="utf-8"))
+    # the registered V3 parser can leave a race with no scorable laps (Abu Dhabi 2026: VSC on lap 2 never "ends"),
+    # in which case score_late2026.py writes no file for it
+    of = HERE / "late2026" / "frozen_recipe_v9e3" / f"{k}.json"
+    official = json.loads(of.read_text(encoding="utf-8")) if of.exists() else {"targets": 0}
     races.append({
         "key": k, "circuit": str(lp.circuit_short_name.iloc[0]), "country": str(lp.country_name.iloc[0]),
         "date": str(pd.Timestamp(lp.session_date.iloc[0]).date()),

@@ -196,6 +196,7 @@ footer { border-top: 1px solid var(--rule); padding-block: 28px 48px; color: var
       <a href="#season" class="opt">Season</a>
       <a href="#method">How it works</a>
       <a href="#log" class="opt">Bugs we caught</a>
+      <a href="replays/abu-dhabi-2026.html" class="opt" title="Every driver, every lap of the 2026 season finale">Abu Dhabi</a>
     </nav>
   </div>
 </header>
@@ -293,9 +294,9 @@ footer { border-top: 1px solid var(--rule); padding-block: 28px 48px; color: var
       </div>
       <div class="rc">
         <div class="msg"><div class="when"><b>27 NOV 2026</b><span class="flag">Timing</span></div><div class="body"><h3>Half the forecasts were secretly two laps ahead</h3><p>The end of one lap and the start of the next are the same line crossing, but the archive stores them about a millisecond apart. In half of all cases the lap that had just finished counted as "not yet published", so the model forecast without it.</p><p class="fix">Fix: issue the forecast 1 s into the lap. Error 0.400 s → 0.367 s on the same 48 races, better in all 48.</p></div></div>
-        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag">VSC</span></div><div class="body"><h3>One renamed message hid 40% of the 2026 season</h3><p>In 2026, race control started writing "VSC ENDING" instead of "VIRTUAL SAFETY CAR ENDING". The parser only knew the old wording, so after a race's first VSC every remaining lap looked like it was under caution and was thrown away. Qatar was scored on 113 laps instead of 937.</p><p class="fix">Fix: a one-line shim before the unchanged parser. 2026 clean laps 11,138 → 19,270.</p></div></div>
+        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag">VSC</span></div><div class="body"><h3>One renamed message hid 40% of the 2026 season</h3><p>In 2026, race control started writing "VSC ENDING" instead of "VIRTUAL SAFETY CAR ENDING". The parser only knew the old wording, so after a race's first VSC every remaining lap looked like it was under caution and was thrown away. Qatar was scored on 113 laps instead of 937, and Abu Dhabi, with a VSC on lap 2, on none at all.</p><p class="fix">Fix: a one-line shim before the unchanged parser. 2026 clean laps 11,138 → 19,270.</p></div></div>
         <div class="msg"><div class="when"><b>27 NOV 2026</b><span class="flag blue">Leak</span></div><div class="body"><h3>A gain that was not really there</h3><p>A second-stage correction that learned from the model's recent misses improved error by 0.016 s. It was using the previous lap's time a fraction of a second before that time would have been published.</p><p class="fix">Fix: enforce publication time on every feature. The gain went to zero and the idea was dropped.</p></div></div>
-        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag green">History</span></div><div class="body"><h3>More history beat more cleverness</h3><p>Adding 100 races from 2018–2022 through F1's own timing archive did more than any new feature. Once that history was in, car telemetry added almost nothing.</p><p class="fix">0.368 s → 0.362 s on the same laps; frozen as V11B for the 2026 season finale.</p></div></div>
+        <div class="msg"><div class="when"><b>30 NOV 2026</b><span class="flag green">History</span></div><div class="body"><h3>More history beat more cleverness</h3><p>Adding 100 races from 2018–2022 through F1's own timing archive did more than any new feature. Once that history was in, car telemetry added almost nothing.</p><p class="fix">0.368 s → 0.362 s on the same laps; frozen as V11B for the 2026 season finale. Abu Dhabi: 0.295 s per lap vs 0.376 s for repeating the last clean lap.</p></div></div>
       </div>
     </section>
 

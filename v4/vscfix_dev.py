@@ -54,6 +54,19 @@ if EXTRA:
         seen[e] = counter[r] + 1
     f["races_into_era"] = f.session_key.map(counter).astype(float)
     parts.append(f)
+SPRINTS = "sprints" in sys.argv  # V12 check (2026-12-09): 2023-2026 sprint races as extra TRAINING rows only
+if SPRINTS:
+    SP = L.ROOT / "artifacts/datasets/sprints-v12"
+    v6.RAW_DIRS.append(SP / "raw")
+    s = taskb.build(SP / "laps.parquet", "sprints12")
+    # races_into_era = number of base races of the same era that started before the sprint (that weekend's
+    # GP counter); existing races' counters unchanged
+    rd = base.groupby("session_key").agg(d=("session_date", "min"), season=("season", "first"))
+    sd = s.groupby("session_key").agg(d=("session_date", "min"), season=("season", "first"))
+    rd_era = np.where(rd.season >= 2026, 2026, 2022)
+    cnt = {k: int(((rd_era == (2026 if r.season >= 2026 else 2022)) & (rd.d < r.d)).sum()) for k, r in sd.iterrows()}
+    s["races_into_era"] = s.session_key.map(cnt).astype(float)
+    parts.append(s)  # not added to `races`: sprints are never targets
 cfg = json.loads((HERE / "frozen_recipe_v9e3.json").read_text(encoding="utf-8"))["config"]
 NOTEL = "notel" in sys.argv  # live-capable variant: no car-telemetry features (live feed has none yet)
 cfg = {**cfg, "extra_numeric": cfg["extra_numeric"] + ([] if NOTEL else v10.TEL10_FEATURES), **OVR}
@@ -61,7 +74,8 @@ feat = pd.concat(parts, ignore_index=True)
 elig = feat.loc[feat.target_eligible].copy()
 targets = [(r, elig.loc[elig.session_key.eq(r)]) for r in races if elig.session_key.eq(r).any()]
 print("targets", sum(len(t) for _, t in targets), "2026 targets", int(elig.session_key.isin(L.race_order(x)).sum()), flush=True)
-tag = ("vscfix_extra" if EXTRA else "vscfix") + ("_notel" if NOTEL else "") + "".join(f"_{k}{v}" for k, v in OVR.items())
+tag = (("vscfix_extra" if EXTRA else "vscfix") + ("_notel" if NOTEL else "") + ("_sprints" if SPRINTS else "")
+       + "".join(f"_{k}{v}" for k, v in OVR.items()))
 t0 = time.perf_counter()
 out = L.walk_forward(elig, targets, cfg, seeds=(17,))
 refs = pd.concat([te.assign(**{n: fn(te) for n, fn in L.REFERENCES.items()})[["row_id", *L.REFERENCES]] for _, te in targets])

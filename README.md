@@ -1,5 +1,7 @@
 # Pitwall
 
+[![tests](https://github.com/shinzoxD/pitwall/actions/workflows/tests.yml/badge.svg)](https://github.com/shinzoxD/pitwall/actions/workflows/tests.yml)
+
 **Forecasting every Formula 1 car's next lap time before it is driven, tested on races the model had never seen.**
 
 ![Race replay: timing tower and one driver's trace for the 2026 Qatar GP](docs/assets/replay-dark.png)
@@ -22,16 +24,25 @@ was run**, with a SHA-256 fingerprint of each recipe written to the run log in a
 | Las Vegas GP 2026 (untouched) | 710 | 0.596 s | **0.466 s** | 22% |
 | Qatar GP 2026 (untouched) | 937 | 0.537 s | **0.420 s** | 22% |
 | Qatar GP 2026, newest model (forecast 1 s into the lap) | 947 | 0.494 s | **0.386 s** | 22% |
+| Abu Dhabi GP 2026 (untouched) | 940 | 0.432 s | **0.314 s** | 27% |
+| Abu Dhabi GP 2026, V11B (frozen for this race, forecast 1 s into the lap) | 951 | 0.376 s | **0.295 s** | 22% |
 
 Error is the average absolute miss per green-flag lap. "Repeat last clean lap" is the obvious guess a race
-engineer starts from. The 80% ranges contained the actual lap 79% (Las Vegas) and 78% (Qatar) of the time.
+engineer starts from. The 80% ranges contained the actual lap 79% (Las Vegas), 78% (Qatar) and 85% (Abu Dhabi)
+of the time.
 
 The 2026 rows use the VSC fix described below, which was found after the recipes were frozen: same frozen
 recipes, corrected lap labels. The registered scores with the original parser are also kept: Las Vegas
-0.473 s (unaffected by the bug), Qatar 0.267 s on only the 113 laps before the first VSC.
+0.473 s (unaffected by the bug), Qatar 0.267 s on only the 113 laps before the first VSC, and Abu Dhabi none:
+a VSC on lap 2 meant the original parser kept zero laps.
 
-The season finale (Abu Dhabi, 6 Dec 2026) is the one untouched test for the newest recipe, V11B
-(`v4/frozen_recipe_v11b.json`, frozen 30 Nov 2026 03:40, sha256 `8cde1ff0…`).
+The season finale (Abu Dhabi, 6 Dec 2026) was the one untouched test for the newest recipe, V11B
+(`v4/frozen_recipe_v11b.json`, frozen 30 Nov 2026 03:40, sha256 `8cde1ff0…`): 0.295 s vs 0.376 s for
+repeating the last clean lap. The previous Task-B recipe, V10C-B, scored 0.295 s on the same laps (a tie;
+one race is descriptive, as registered).
+
+**[Abu Dhabi 2026 lap-by-lap replay →](https://shinzoxd.github.io/pitwall/replays/abu-dhabi-2026.html)**:
+the production live model on every driver's every lap, made with `v4/replay_race.py` (see below).
 
 ## Bugs we caught
 
@@ -86,6 +97,19 @@ public sources). `v4/README.md` lists every script; `v4/site_export.py` regenera
 pip install -r requirements.txt
 python site/build.py          # rebuild docs/index.html from the exported data
 ```
+
+### Replay any race
+
+`v4/replay_race.py` downloads a race from OpenF1, forecasts every lap with a saved model (using the timing the
+model was trained for) and writes one self-contained HTML page plus a parquet of the forecasts:
+
+```bash
+python v4/replay_race.py --year 2026 --event "Abu Dhabi"      # or --key 11436
+python v4/replay_race.py --key 11436 --model v4/models/v11_live/next_lap --out v4/replays
+```
+
+The page says plainly whether the race was in the model's training data (then its errors are optimistic).
+Models are not in the repository; `v4/train_live_v11.py` trains the production one from the public sources.
 
 ## Disclaimer
 

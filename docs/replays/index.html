@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pitwall Race Replays</title>
+<meta name="description" content="Lap-by-lap next-lap forecasts for the last three races of the 2026 season, each made by the model saved before that race.">
+<style>
+:root { --bg:#f6f5f1; --card:#ffffff; --fg:#16181d; --muted:#5b616e; --line:#dcdad3; --accent:#c8102e; --good:#1a7f45; }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --bg:#0d1014; --card:#161a20; --fg:#e8eaee; --muted:#98a0ad; --line:#2a3039; --accent:#ff4d5e; --good:#3ecf7a; } }
+:root[data-theme="dark"] { --bg:#0d1014; --card:#161a20; --fg:#e8eaee; --muted:#98a0ad; --line:#2a3039; --accent:#ff4d5e; --good:#3ecf7a; }
+* { box-sizing: border-box; }
+body { margin:0; background:var(--bg); color:var(--fg); font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; }
+main { max-width: 860px; margin: 0 auto; padding: 32px 16px 48px; }
+.kicker { font: 600 12px/1 ui-monospace,Consolas,monospace; letter-spacing:.12em; color:var(--muted); text-transform:uppercase; }
+h1 { font-size: clamp(32px, 7vw, 56px); line-height:1; margin: 10px 0 12px; letter-spacing:-.02em; }
+p.lead { color:var(--muted); max-width: 62ch; margin:0 0 28px; }
+a { color: inherit; }
+.list { display:grid; gap:12px; }
+.race { display:grid; grid-template-columns: 1fr auto; gap: 4px 16px; align-items:center; background:var(--card); border:1px solid var(--line);
+        border-left:4px solid var(--accent); border-radius:10px; padding:16px; text-decoration:none; }
+.race:hover { border-color: var(--accent); }
+.race h2 { margin:0; font-size:20px; }
+.race .meta { color:var(--muted); font-size:14px; grid-column:1; }
+.race .num { grid-row: 1 / span 2; grid-column:2; text-align:right; font: 700 26px/1.1 ui-monospace,Consolas,monospace; }
+.race .num small { display:block; font: 400 12px/1.3 system-ui,sans-serif; color:var(--muted); }
+.race .num b { color: var(--good); font-weight:700; }
+.back { display:inline-block; margin-top:28px; color:var(--muted); }
+@media (max-width: 480px) { .race { grid-template-columns: 1fr; } .race .num { grid-row:auto; grid-column:1; text-align:left; } }
+</style>
+</head>
+<body>
+<main>
+  <div class="kicker">Pitwall · race replays</div>
+  <h1>Every driver, every lap</h1>
+  <p class="lead">The last three races of 2026, forecast lap by lap by the production model exactly as it was saved
+    before each race, so none of these races was in its training data. Each page shows the forecast, the 80% range
+    and the actual lap for every driver.</p>
+  <div class="list">
+    <a class="race" href="abu-dhabi-2026.html">
+      <h2>Abu Dhabi GP 2026</h2>
+      <div class="meta">6 Dec · 951 laps · live model v11_live (forecast 1 s into the lap)</div>
+      <div class="num"><b>0.295 s</b><small>avg miss · 0.376 s repeating the last clean lap</small></div>
+    </a>
+    <a class="race" href="qatar-2026.html">
+      <h2>Qatar GP 2026</h2>
+      <div class="meta">29 Nov · 937 laps · model V9E3 (forecast at the start of the lap)</div>
+      <div class="num"><b>0.425 s</b><small>avg miss · 0.537 s repeating the last clean lap</small></div>
+    </a>
+    <a class="race" href="las-vegas-2026.html">
+      <h2>Las Vegas GP 2026</h2>
+      <div class="meta">22 Nov · 710 laps · model V9E3 (forecast at the start of the lap)</div>
+      <div class="num"><b>0.473 s</b><small>avg miss · 0.596 s repeating the last clean lap</small></div>
+    </a>
+  </div>
+  <a class="back" href="../">← Back to Pitwall</a>
+</main>
+</body>
+</html>

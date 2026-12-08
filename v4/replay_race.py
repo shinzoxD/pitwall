@@ -635,10 +635,18 @@ if (mq.addEventListener) mq.addEventListener("change", renderChart);
 """
 
 
-def write_html(path: Path, payload: dict):
+def back_link_html(href: str, label: str = "← All replays") -> str:
+    h = href.replace("&", "&amp;").replace('"', "&quot;")
+    return (f'<a href="{h}" style="display:inline-block;margin-bottom:10px;color:var(--muted);'
+            f'font:600 12px/1 var(--mono);letter-spacing:.08em;text-decoration:none">{label}</a>\n    ')
+
+
+def write_html(path: Path, payload: dict, back_link: str | None = None):
     blob = json.dumps(payload, separators=(",", ":"), allow_nan=False, ensure_ascii=False).replace("</", "<\\/")
     title = f"{payload['race']['title']} {payload['race']['year']} replay"
     html = HTML.replace("__TITLE__", title.replace("&", "&amp;").replace("<", "&lt;")).replace("__DATA__", blob)
+    if back_link:
+        html = html.replace('<div class="eyebrow">', back_link_html(back_link) + '<div class="eyebrow">', 1)
     path.write_text(html, encoding="utf-8")
 
 
@@ -653,6 +661,7 @@ def main(argv=None):
     ap.add_argument("--from-dir", type=Path, help="existing raw dir (session.json + <year>/<key>/<endpoint>.json); no download")
     ap.add_argument("--refresh", action="store_true", help="re-download even if replay_cache has the race")
     ap.add_argument("--train-cutoff", help="override the model's latest training race date (YYYY-MM-DD)")
+    ap.add_argument("--back-link", help='optional link shown above the title, e.g. "./" on a site with a replay index')
     a = ap.parse_args(argv)
     if a.from_dir is None and a.key is None and not (a.year and a.event):
         ap.error("give --key, or --year and --event, or --from-dir")
@@ -691,7 +700,7 @@ def main(argv=None):
     pq = a.out / f"{key}_forecasts.parquet"
     fc[["driver", "lap", "actual", "forecast", "last_clean", "lo80", "hi80"]].to_parquet(pq, index=False)
     html = a.out / f"{key}.html"
-    write_html(html, payload)
+    write_html(html, payload, a.back_link)
     log(json.dumps({"session_key": key, "model": model_name, "timing_tol_s": tol, **summary, "ranges": ranges,
                     "in_training": payload["in_training"], "train_cutoff": payload["model"]["cutoff"]}, indent=1))
     log("wrote", pq)

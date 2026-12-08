@@ -41,8 +41,9 @@ The season finale (Abu Dhabi, 6 Dec 2026) was the one untouched test for the new
 repeating the last clean lap. The previous Task-B recipe, V10C-B, scored 0.295 s on the same laps (a tie;
 one race is descriptive, as registered).
 
-**[Abu Dhabi 2026 lap-by-lap replay →](https://shinzoxd.github.io/pitwall/replays/abu-dhabi-2026.html)**:
-the production live model on every driver's every lap, made with `v4/replay_race.py` (see below).
+**[Lap-by-lap replays of Las Vegas, Qatar and Abu Dhabi 2026 →](https://shinzoxd.github.io/pitwall/replays/)**:
+every driver's every lap, each forecast by the production model as it was saved before that race, made with
+`v4/replay_race.py` (see below).
 
 ## Bugs we caught
 
